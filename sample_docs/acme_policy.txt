@@ -1,0 +1,12 @@
+Acme Technologies Ltd Employee Handbook
+Effective date: 2026-04-01
+
+Leave Policy. Full-time employees receive 24 days of paid annual leave per year. Unused leave up to 10 days can be carried forward to the next year. Sick leave is separate and grants 12 days per year with a medical certificate required after 3 consecutive days.
+
+Remote Work. Employees may work remotely up to 3 days per week with manager approval. Core collaboration hours are 11:00 to 16:00 India Standard Time. Equipment allowance of ₹25,000 is provided once every 3 years.
+
+Expense Reimbursement. Business travel expenses must be submitted within 30 days of travel. Meals are reimbursed up to ₹1,500 per day. Flights over ₹20,000 require prior approval from the department head.
+
+Data Security. All laptops must use full-disk encryption. Passwords must be at least 14 characters and rotated every 180 days. Security incidents must be reported to security@acme.example within 24 hours.
+
+Refund Policy. Customers may request a full refund within 30 days of purchase. After 30 days, only store credit is offered. Refunds are processed within 7 business days.

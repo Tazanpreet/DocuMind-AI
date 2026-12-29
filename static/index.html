@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocuMind AI</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1b1f2a; --muted:#667085; --brand:#4f46e5; --line:#e4e7ec; --ok:#12805c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1117; --card:#181b24; --ink:#e8eaf0; --muted:#98a2b3; --line:#2a2f3c; --brand:#818cf8; } }
+  * { box-sizing:border-box } body { margin:0; font:15px/1.55 system-ui,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:20px 24px; border-bottom:1px solid var(--line); background:var(--card) }
+  header h1 { margin:0; font-size:20px } header p { margin:2px 0 0; color:var(--muted); font-size:13px }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; display:grid; grid-template-columns:320px 1fr; gap:20px }
+  @media (max-width:800px) { main { grid-template-columns:1fr } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px }
+  h2 { font-size:14px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted) }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:18px; text-align:center; cursor:pointer; color:var(--muted) }
+  .drop:hover, .drop.over { border-color:var(--brand); color:var(--brand) }
+  .doc { border-top:1px solid var(--line); padding:10px 0; font-size:13px }
+  .doc b { display:block; word-break:break-all } .doc small { color:var(--muted) }
+  .doc button { float:right; border:0; background:none; color:#d92d20; cursor:pointer }
+  .tag { display:inline-block; background:var(--bg); border:1px solid var(--line); border-radius:99px; padding:0 8px; margin:2px 2px 0 0; font-size:11px }
+  form { display:flex; gap:8px } input[type=text] { flex:1; padding:11px 12px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); font:inherit }
+  button.go { padding:0 18px; border:0; border-radius:8px; background:var(--brand); color:#fff; font:inherit; cursor:pointer }
+  .answer { margin-top:16px; padding:14px; border-left:4px solid var(--brand); background:var(--bg); border-radius:0 8px 8px 0; white-space:pre-wrap }
+  .cite { margin-top:10px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; font-size:13px }
+  .cite b { color:var(--brand) } .cite span { color:var(--muted); font-size:12px }
+  .meta { margin-top:10px; font-size:12px; color:var(--muted) } .badge { color:var(--ok); font-weight:600 }
+</style>
+</head>
+<body>
+<header><h1>DocuMind AI</h1><p>Enterprise document intelligence with citations &middot; NLP + RAG + Generative</p></header>
+<main>
+  <aside class="card">
+    <h2>Documents</h2>
+    <div class="drop" id="drop">Drop PDF / DOCX / TXT / MD here<br>or click to browse
+      <input type="file" id="file" hidden multiple accept=".pdf,.docx,.txt,.md,.csv"></div>
+    <div id="docs"></div>
+    <div class="meta" id="health"></div>
+  </aside>
+  <section class="card">
+    <h2>Ask your documents</h2>
+    <form id="form"><input type="text" id="q" placeholder="e.g. What is the refund policy?" required minlength="3"><button class="go">Ask</button></form>
+    <div id="out"></div>
+  </section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function refresh() {
+  const [docs, h] = await Promise.all([fetch('/api/documents').then(r => r.json()), fetch('/api/health').then(r => r.json())]);
+  $('#docs').innerHTML = docs.map(d => `<div class="doc"><button onclick="del('${d.id}')">delete</button><b>${esc(d.name)}</b>
+    <small>${d.pages} pages &middot; ${d.chunks} chunks &middot; ${d.words} words</small><div>${d.keywords.slice(0,5).map(k => `<span class="tag">${esc(k)}</span>`).join('')}</div></div>`).join('') || '<p class="meta">No documents yet.</p>';
+  $('#health').textContent = `Retrieval: ${h.retrieval} · Generation: ${h.generation}`;
+}
+async function upload(files) {
+  for (const f of files) {
+    const fd = new FormData(); fd.append('file', f);
+    const r = await fetch('/api/documents', { method:'POST', body:fd });
+    if (!r.ok) alert(f.name + ': ' + ((await r.json()).detail || 'upload failed'));
+  }
+  refresh();
+}
+async function del(id) { await fetch('/api/documents/' + id, { method:'DELETE' }); refresh(); }
+$('#drop').onclick = () => $('#file').click();
+$('#file').onchange = e => upload(e.target.files);
+$('#drop').ondragover = e => { e.preventDefault(); $('#drop').classList.add('over'); };
+$('#drop').ondragleave = () => $('#drop').classList.remove('over');
+$('#drop').ondrop = e => { e.preventDefault(); $('#drop').classList.remove('over'); upload(e.dataTransfer.files); };
+$('#form').onsubmit = async e => {
+  e.preventDefault(); $('#out').innerHTML = '<p class="meta">Thinking…</p>';
+  const r = await fetch('/api/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ question:$('#q').value }) });
+  const d = await r.json();
+  if (!r.ok) { $('#out').innerHTML = `<p class="meta">${esc(JSON.stringify(d.detail))}</p>`; return; }
+  $('#out').innerHTML = `<div class="answer">${esc(d.answer)}</div>` +
+    d.citations.map(c => `<div class="cite"><b>[${c.ref}]</b> ${esc(c.doc)} <span>page ${c.page}</span><br>${esc(c.snippet)}…</div>`).join('') +
+    `<div class="meta">Mode: ${d.mode} ${d.grounded ? '· <span class="badge">grounded in sources</span>' : ''}</div>`;
+};
+refresh();
+</script>
+</body>
+</html>
